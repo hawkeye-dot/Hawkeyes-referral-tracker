@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cross-Sell Lead Stage Tracker — Hawkeyes</title>
+<style>
+  :root{
+    --orange:#FF5A43; --orange-dark:#E04535; --blue:#1F95F2; --green:#4AAF50;
+    --yellow:#FEBF05; --red:#D41F00;
+    --ink:#333333; --ink-secondary:#666666; --ink-tertiary:#999999;
+    --tint-orange:#FFF7F6; --page-bg:#F8F8F8;
+    --good:#2CB54B; --warning:#FFC107; --critical:#EF4444; --info:#2196F3; --neutral:#9AA0A6;
+    --radius-md:8px; --shadow-card:0 2px 6px rgba(0,0,0,.08);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--page-bg); color:var(--ink);
+    font-family:'Proxima Nova','Montserrat','Helvetica Neue',Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header.top{
+    background:#fff; border-bottom:1px solid #eee; padding:24px 32px;
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;
+  }
+  header.top h1{font-size:22px; line-height:30px; font-weight:600; margin:0; color:var(--ink);}
+  header.top p{margin:4px 0 0; font-size:13px; color:var(--ink-secondary);}
+  .top-actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  select{padding:9px 12px; border:1px solid #ddd; border-radius:8px; font-size:13px; font-family:inherit; background:#fff; color:var(--ink);}
+  button.refresh{
+    background:var(--orange); color:#fff; border:none; border-radius:9999px; padding:9px 20px;
+    font-size:13px; font-weight:600; cursor:pointer; font-family:inherit;
+  }
+  button.refresh:hover{background:var(--orange-dark);}
+  button.refresh:disabled{opacity:.6; cursor:default;}
+  main{max-width:1200px; margin:0 auto; padding:24px 32px 64px;}
+
+  .refreshed-line{font-size:12px; color:var(--ink-tertiary); margin:0 0 20px;}
+
+  .kpi-row{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:16px; margin-bottom:24px;}
+  .kpi{background:#fff; border-radius:var(--radius-md); box-shadow:var(--shadow-card); padding:16px 20px;}
+  .kpi .label{font-size:11.5px; letter-spacing:.2px; color:var(--ink-tertiary); text-transform:uppercase; font-weight:600;}
+  .kpi .value{font-size:28px; font-weight:700; margin-top:4px; color:var(--ink);}
+  .kpi.accent .value{color:var(--orange);}
+
+  .card{background:#fff; border-radius:var(--radius-md); box-shadow:var(--shadow-card); padding:20px 24px; margin-bottom:16px;}
+  .card h2{font-size:16px; font-weight:600; margin:0 0 4px;}
+  .card .card-sub{font-size:12px; color:var(--ink-tertiary); margin:0 0 16px;}
+
+  .cat-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:16px;}
+  @media (max-width:800px){ .cat-grid{grid-template-columns:1fr;} }
+  .cat-block h3{font-size:12px; text-transform:uppercase; letter-spacing:.3px; color:var(--ink-tertiary); margin:0 0 10px;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.3px; color:var(--ink-tertiary); font-weight:600; padding:8px 10px; border-bottom:2px solid #eee; white-space:nowrap;}
+  td{padding:9px 10px; border-bottom:1px solid #f2f2f2; color:var(--ink);}
+  tr:hover td{background:#FFFBFA;}
+  .num{text-align:right; font-variant-numeric:tabular-nums;}
+
+  .status-pill{display:inline-block; padding:2px 10px; border-radius:9999px; font-size:12px; font-weight:600;}
+  .status-good{background:#E8F8ED; color:#1E8E38;}
+  .status-warning{background:#FFF6DE; color:#946200;}
+  .status-neutral{background:#F1F1F1; color:#666;}
+
+  .error-box{background:#FDEDEC; border:1px solid #F5B7B1; color:#C0392B; padding:16px 20px; border-radius:8px; font-size:13px; margin-bottom:16px;}
+  .loading{color:var(--ink-tertiary); font-size:13px; padding:20px 0;}
+
+  footer{text-align:center; padding:24px; font-size:12px; color:var(--ink-tertiary);}
+  footer a{color:var(--orange); text-decoration:none;}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>Cross-Sell Lead Stage Tracker — Hawkeyes</h1>
+    <p>Live calling-status coverage, pulled directly from the Referral Calling Tracker sheet</p>
+  </div>
+  <div class="top-actions">
+    <select id="owner-filter">
+      <option value="">All owners (combined)</option>
+    </select>
+    <button class="refresh" id="refresh-btn">Refresh data</button>
+  </div>
+</header>
+
+<main>
+  <p class="refreshed-line" id="refreshed-line">Loading…</p>
+  <div id="error-container"></div>
+  <div id="content" style="display:none">
+
+    <div class="kpi-row" id="kpi-row"></div>
+
+    <div class="card">
+      <h2>Breakdown by representative</h2>
+      <p class="card-sub">Owner-level coverage across the whole tracked list</p>
+      <div style="overflow-x:auto">
+        <table id="rep-table">
+          <thead>
+            <tr>
+              <th>Owner</th>
+              <th class="num">Total</th>
+              <th class="num">No action</th>
+              <th class="num">Trial booked</th>
+              <th class="num">Trial done</th>
+              <th class="num">Other actioned</th>
+            </tr>
+          </thead>
+          <tbody id="rep-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Breakdown by dropdown category</h2>
+      <p class="card-sub">What's actually been logged in the "Lead stage" (calling status) column</p>
+      <div class="cat-grid">
+        <div class="cat-block">
+          <h3>Trial booked</h3>
+          <table id="cat-trial-booked"><tbody></tbody></table>
+        </div>
+        <div class="cat-block">
+          <h3>Trial done</h3>
+          <table id="cat-trial-done"><tbody></tbody></table>
+        </div>
+        <div class="cat-block">
+          <h3>Other actioned</h3>
+          <table id="cat-other"><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  Source: Referral Calling Tracker Google Sheet · Hawkeyes team
+</footer>
+
+<script>
+// Filled in once the Apps Script Web App is deployed (see APPS_SCRIPT_URL below).
+const APPS_SCRIPT_URL = "PENDING_DEPLOYMENT";
+const API_URL = APPS_SCRIPT_URL;
+
+const TRIAL_BOOKED_ORDER = ['MATH TRIAL BOOKED', 'CODING TRIAL. BOOKED', 'ELA TRIAL BOOKED'];
+const TRIAL_DONE_ORDER = ['Math trial done', 'Coding trial done', 'ELA TRIAL DONE'];
+
+let lastReport = null;
+
+function esc(s){ return (s===null||s===undefined) ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtTime(iso){
+  try {
+    return new Date(iso).toLocaleString(undefined, {dateStyle:'long', timeStyle:'short'});
+  } catch(e){ return iso; }
+}
+
+function populateOwnerFilter(byRep){
+  const sel = document.getElementById('owner-filter');
+  sel.innerHTML = '<option value="">All owners (combined)</option>';
+  byRep.forEach(r => {
+    const opt = document.createElement('option');
+    opt.value = r.rep; opt.textContent = r.rep;
+    sel.appendChild(opt);
+  });
+}
+
+function currentStats(){
+  const owner = document.getElementById('owner-filter').value;
+  if (!owner) return { stats: lastReport.totals, categoryValues: lastReport.byCategoryValue };
+  const rep = lastReport.byRep.find(r => r.rep === owner);
+  if (!rep) return { stats: lastReport.totals, categoryValues: lastReport.byCategoryValue };
+  return { stats: rep, categoryValues: rep.categoryValues || {} };
+}
+
+function renderKPIs(){
+  const { stats } = currentStats();
+  const kpis = [
+    {label:'Total leads', value: stats.total, accent:true},
+    {label:'No action yet', value: stats.noAction},
+    {label:'Trial booked (live)', value: stats.trialBooked},
+    {label:'Trials completed', value: stats.trialDone},
+    {label:'Other actioned', value: stats.otherActioned},
+  ];
+  document.getElementById('kpi-row').innerHTML = kpis.map(k =>
+    `<div class="kpi ${k.accent?'accent':''}"><div class="label">${esc(k.label)}</div><div class="value">${k.value.toLocaleString()}</div></div>`
+  ).join('');
+}
+
+function renderRepTable(){
+  document.getElementById('rep-table-body').innerHTML = lastReport.byRep.map(r => `
+    <tr>
+      <td><strong>${esc(r.rep)}</strong></td>
+      <td class="num">${r.total}</td>
+      <td class="num">${r.noAction}</td>
+      <td class="num">${r.trialBooked}</td>
+      <td class="num">${r.trialDone}</td>
+      <td class="num">${r.otherActioned}</td>
+    </tr>`).join('');
+}
+
+function renderCategoryTable(elId, orderedKeys, categoryValues){
+  const rows = orderedKeys.map(k => ({ key: k, count: categoryValues[k] || 0 }));
+  // Also surface any category value not in the known order list (new dropdown options).
+  document.querySelector('#' + elId + ' tbody').innerHTML = rows.map(r => `
+    <tr><td>${esc(r.key)}</td><td class="num">${r.count}</td></tr>
+  `).join('');
+}
+
+function renderOtherActioned(categoryValues){
+  const known = new Set([...TRIAL_BOOKED_ORDER, ...TRIAL_DONE_ORDER]);
+  const rows = Object.keys(categoryValues)
+    .filter(k => !known.has(k))
+    .map(k => ({ key: k, count: categoryValues[k] }))
+    .sort((a,b) => b.count - a.count);
+  document.querySelector('#cat-other tbody').innerHTML = rows.length
+    ? rows.map(r => `<tr><td>${esc(r.key)}</td><td class="num">${r.count}</td></tr>`).join('')
+    : '<tr><td colspan="2" style="color:var(--ink-tertiary)">None logged yet</td></tr>';
+}
+
+function renderAll(){
+  const { categoryValues } = currentStats();
+  renderKPIs();
+  renderRepTable();
+  renderCategoryTable('cat-trial-booked', TRIAL_BOOKED_ORDER, categoryValues);
+  renderCategoryTable('cat-trial-done', TRIAL_DONE_ORDER, categoryValues);
+  renderOtherActioned(categoryValues);
+}
+
+async function loadData(){
+  const btn = document.getElementById('refresh-btn');
+  const errorContainer = document.getElementById('error-container');
+  const content = document.getElementById('content');
+  const refreshedLine = document.getElementById('refreshed-line');
+  btn.disabled = true;
+  btn.textContent = 'Refreshing…';
+  errorContainer.innerHTML = '';
+
+  try {
+    if (!API_URL || API_URL === 'PENDING_DEPLOYMENT') {
+      throw new Error('API_URL not configured yet.');
+    }
+    const res = await fetch(API_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error('Request failed: ' + res.status);
+    const report = await res.json();
+    lastReport = report;
+    populateOwnerFilter(report.byRep);
+    content.style.display = '';
+    refreshedLine.textContent = 'Last refreshed: ' + fmtTime(report.generatedAt) + ' · Auto-refreshes every 5 minutes';
+    renderAll();
+  } catch (err) {
+    content.style.display = 'none';
+    refreshedLine.textContent = '';
+    errorContainer.innerHTML = `<div class="error-box">Couldn't load live data (${esc(err.message)}). Click "Refresh data" to try again, or check that the Apps Script Web App is deployed and the URL below is correct.</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Refresh data';
+  }
+}
+
+document.getElementById('refresh-btn').addEventListener('click', loadData);
+document.getElementById('owner-filter').addEventListener('change', renderAll);
+
+const AUTO_REFRESH_MS = 5 * 60 * 1000; // 5 minutes
+loadData();
+setInterval(loadData, AUTO_REFRESH_MS);
+</script>
+
+</body>
+</html>
